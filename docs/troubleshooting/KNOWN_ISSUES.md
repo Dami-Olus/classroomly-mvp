@@ -50,9 +50,13 @@ Students can:
 
 ## ✅ Completed Workarounds
 
-None yet - first issue encountered!
+### Avatar & file upload failures (June 2026)
+**Status:** Fixed  
+**Cause:** Wrong bucket name (`avatar` vs `avatars`), missing storage RLS policies, client-side `listBuckets()` returning empty  
+**Fix:** Server-side upload API routes (`/api/upload/avatar`, `/api/upload/material`), migration `021_storage_policies.sql`, correct bucket setup  
+**Docs:** [AVATARS_BUCKET_SETUP.md](../guides/setup/AVATARS_BUCKET_SETUP.md), [MATERIALS_SETUP.md](../guides/setup/MATERIALS_SETUP.md)
 
 ---
 
-*Last Updated: Sprint 2 → Sprint 3 transition*
+*Last Updated: June 7, 2026*
 

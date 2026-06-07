@@ -1,21 +1,19 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useAuth } from '@/hooks/useAuth'
 import { createClient } from '@/lib/supabase/client'
-import { 
-  CheckCircle, 
-  Circle, 
-  ArrowRight, 
-  BookOpen, 
-  Calendar, 
-  Users, 
+import {
+  CheckCircle,
+  Circle,
+  ArrowRight,
+  BookOpen,
+  Calendar,
+  Users,
   Share2,
   Video,
-  FileText,
-  Globe
+  Globe,
 } from 'lucide-react'
-import Link from 'next/link'
 import toast from 'react-hot-toast'
 import DemoDataSetup from './DemoDataSetup'
 
@@ -35,30 +33,33 @@ interface OnboardingFlowProps {
   onDismiss?: () => void
 }
 
-export default function OnboardingFlow({ role, onComplete, onDismiss }: OnboardingFlowProps) {
+export default function OnboardingFlow({
+  role,
+  onComplete,
+  onDismiss,
+}: OnboardingFlowProps) {
   const { profile } = useAuth()
   const supabase = createClient()
   const [steps, setSteps] = useState<OnboardingStep[]>([])
   const [loading, setLoading] = useState(true)
   const [progress, setProgress] = useState(0)
-  const [showDemoData, setShowDemoData] = useState(false)
   const [isDismissed, setIsDismissed] = useState(false)
   const [showConfetti, setShowConfetti] = useState(false)
+  const [showDemoData, setShowDemoData] = useState(false)
+  const [nextSessionHref, setNextSessionHref] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (profile) {
-      // Check if onboarding was previously dismissed
-      const hasDismissedOnboarding = localStorage.getItem('onboarding-dismissed') === 'true'
-      if (hasDismissedOnboarding) {
-        setIsDismissed(true)
-        return
-      }
-      
-      loadOnboardingProgress()
+  const dismissOnboarding = useCallback(async () => {
+    if (role === 'tutor' && profile) {
+      await supabase
+        .from('tutors')
+        .update({ onboarding_dismissed_at: new Date().toISOString() })
+        .eq('user_id', profile.id)
     }
-  }, [profile])
+    setIsDismissed(true)
+    onDismiss?.()
+  }, [role, profile, supabase, onDismiss])
 
-  const loadOnboardingProgress = async () => {
+  const loadOnboardingProgress = useCallback(async () => {
     try {
       if (role === 'tutor') {
         await loadTutorProgress()
@@ -70,97 +71,171 @@ export default function OnboardingFlow({ role, onComplete, onDismiss }: Onboardi
     } finally {
       setLoading(false)
     }
-  }
+  }, [role, profile])
+
+  useEffect(() => {
+    if (!profile) return
+    loadOnboardingProgress()
+  }, [profile, loadOnboardingProgress])
 
   const loadTutorProgress = async () => {
     const tutorSteps: OnboardingStep[] = [
       {
         id: 'profile',
-        title: 'Complete Your Profile',
+        title: 'Set up your workspace',
         description: 'Add your bio, expertise, and profile picture',
         href: '/tutor/profile',
         icon: <Users className="w-5 h-5" />,
         completed: false,
-        required: true
+        required: true,
       },
       {
         id: 'availability',
-        title: 'Set Your Availability',
-        description: 'Choose when you\'re available for sessions',
+        title: 'When can students book you?',
+        description: 'Set the times you are available for lessons',
         href: '/tutor/availability',
         icon: <Calendar className="w-5 h-5" />,
         completed: false,
-        required: true
+        required: true,
       },
       {
         id: 'create-class',
-        title: 'Create Your First Class',
-        description: 'Set up a class that students can book',
+        title: 'Create your first class',
+        description: 'Set up a class with subject, duration, and pricing',
         href: '/tutor/classes/create',
         icon: <BookOpen className="w-5 h-5" />,
         completed: false,
-        required: true
+        required: true,
       },
       {
-        id: 'share-link',
-        title: 'Share Your Booking Link',
-        description: 'Get your unique link to share with students',
+        id: 'get-student',
+        title: 'Get your first student',
+        description:
+          'Share your booking link or import existing students via CSV',
         href: '/tutor/classes',
         icon: <Share2 className="w-5 h-5" />,
         completed: false,
-        required: true
-      }
+        required: true,
+      },
+      {
+        id: 'first-session',
+        title: 'Run your first session',
+        description: 'Open a session, teach online, and save session notes',
+        href: nextSessionHref || '/tutor/bookings',
+        icon: <Video className="w-5 h-5" />,
+        completed: false,
+        required: false,
+      },
     ]
 
-    // Check completion status
     const { data: tutorProfile } = await supabase
       .from('tutors')
-      .select('*')
+      .select('id, bio, expertise, availability, onboarding_dismissed_at')
       .eq('user_id', profile?.id)
       .single()
+
+    if (tutorProfile?.onboarding_dismissed_at) {
+      setIsDismissed(true)
+      setLoading(false)
+      return
+    }
 
     const { data: classes } = await supabase
       .from('classes')
       .select('id')
       .eq('tutor_id', tutorProfile?.id)
 
-    const { data: availability } = await supabase
-      .from('tutors')
-      .select('availability')
-      .eq('user_id', profile?.id)
-      .single()
+    const classIds = classes?.map((c) => c.id) || []
 
-    // Update completion status
-    const updatedSteps = tutorSteps.map(step => {
+    const { data: bookings } =
+      classIds.length > 0
+        ? await supabase
+            .from('bookings')
+            .select('id')
+            .in('class_id', classIds)
+        : { data: [] }
+
+    const { data: sessionNotes } = tutorProfile?.id
+      ? await supabase
+          .from('session_notes')
+          .select('id')
+          .eq('tutor_id', tutorProfile.id)
+          .limit(1)
+      : { data: [] }
+
+    let sessionHref: string | null = null
+    if (bookings && bookings.length > 0) {
+      const bookingId = bookings[0].id
+      const { data: upcomingSession } = await supabase
+        .from('sessions')
+        .select('id')
+        .eq('booking_id', bookingId)
+        .in('status', ['scheduled', 'rescheduled'])
+        .order('scheduled_date', { ascending: true })
+        .limit(1)
+        .maybeSingle()
+
+      if (upcomingSession) {
+        sessionHref = `/tutor/bookings/${bookingId}/sessions/${upcomingSession.id}`
+      } else {
+        sessionHref = `/tutor/bookings/${bookingId}`
+      }
+    }
+    setNextSessionHref(sessionHref)
+
+    const hasBookings = !!(bookings && bookings.length > 0)
+    const hasNotes = !!(sessionNotes && sessionNotes.length > 0)
+
+    const updatedSteps = tutorSteps.map((step) => {
       let completed = false
-      
+
       switch (step.id) {
         case 'profile':
-          completed = !!(tutorProfile?.bio && tutorProfile?.expertise?.length > 0)
+          completed = !!(
+            tutorProfile?.bio && tutorProfile?.expertise?.length > 0
+          )
           break
         case 'availability':
-          completed = !!(availability?.availability && Object.keys(availability.availability).length > 0)
+          completed = !!(
+            tutorProfile?.availability &&
+            Object.keys(tutorProfile.availability as object).length > 0
+          )
           break
         case 'create-class':
           completed = !!(classes && classes.length > 0)
           break
-        case 'share-link':
-          completed = !!(classes && classes.length > 0)
+        case 'get-student':
+          completed = hasBookings
+          break
+        case 'first-session':
+          completed = hasNotes
           break
       }
-      
-      return { ...step, completed }
+
+      return {
+        ...step,
+        completed,
+        href:
+          step.id === 'first-session'
+            ? sessionHref || '/tutor/bookings'
+            : step.href,
+      }
     })
 
     setSteps(updatedSteps)
-    const completedCount = updatedSteps.filter(s => s.completed).length
-    const newProgress = completedCount / updatedSteps.length * 100
-    setProgress(newProgress)
-    
-    // Show confetti if all steps are completed
+    const completedCount = updatedSteps.filter((s) => s.completed).length
+    const requiredCount = updatedSteps.filter((s) => s.required).length
+    const requiredCompleted = updatedSteps.filter(
+      (s) => s.required && s.completed
+    ).length
+    setProgress((requiredCompleted / requiredCount) * 100)
+
+    if (requiredCompleted === requiredCount && !hasBookings) {
+      setShowDemoData(true)
+    }
+
     if (completedCount === updatedSteps.length && !showConfetti) {
       setShowConfetti(true)
-      // Hide confetti after 3 seconds
       setTimeout(() => setShowConfetti(false), 3000)
     }
   }
@@ -169,43 +244,42 @@ export default function OnboardingFlow({ role, onComplete, onDismiss }: Onboardi
     const studentSteps: OnboardingStep[] = [
       {
         id: 'profile',
-        title: 'Complete Your Profile',
+        title: 'Complete your profile',
         description: 'Add your name and timezone',
         href: '/student/profile',
         icon: <Users className="w-5 h-5" />,
         completed: false,
-        required: true
+        required: true,
       },
       {
         id: 'get-booking-link',
-        title: 'Get a Booking Link',
+        title: 'Get a booking link',
         description: 'Receive a booking link from your tutor',
         href: '#',
         icon: <Share2 className="w-5 h-5" />,
         completed: false,
-        required: true
+        required: true,
       },
       {
         id: 'book-session',
-        title: 'Book Your First Session',
+        title: 'Book your first session',
         description: 'Schedule your first tutoring session',
         href: '#',
         icon: <Calendar className="w-5 h-5" />,
         completed: false,
-        required: true
+        required: true,
       },
       {
         id: 'join-classroom',
-        title: 'Join Your First Class',
+        title: 'Join your first class',
         description: 'Enter the virtual classroom for your session',
         href: '#',
         icon: <Video className="w-5 h-5" />,
         completed: false,
-        required: true
-      }
+        required: true,
+      },
     ]
 
-    // Check completion status
     const { data: bookings } = await supabase
       .from('bookings')
       .select('id')
@@ -216,16 +290,15 @@ export default function OnboardingFlow({ role, onComplete, onDismiss }: Onboardi
       .select('id')
       .eq('student_id', profile?.id)
 
-    // Update completion status
-    const updatedSteps = studentSteps.map(step => {
+    const updatedSteps = studentSteps.map((step) => {
       let completed = false
-      
+
       switch (step.id) {
         case 'profile':
           completed = !!(profile?.first_name && profile?.last_name)
           break
         case 'get-booking-link':
-          completed = true // This is informational
+          completed = true
           break
         case 'book-session':
           completed = !!(bookings && bookings.length > 0)
@@ -234,36 +307,42 @@ export default function OnboardingFlow({ role, onComplete, onDismiss }: Onboardi
           completed = !!(classrooms && classrooms.length > 0)
           break
       }
-      
+
       return { ...step, completed }
     })
 
     setSteps(updatedSteps)
-    const completedCount = updatedSteps.filter(s => s.completed).length
-    const newProgress = completedCount / updatedSteps.length * 100
-    setProgress(newProgress)
-    
-    // Show confetti if all steps are completed
+    const completedCount = updatedSteps.filter((s) => s.completed).length
+    setProgress((completedCount / updatedSteps.length) * 100)
+
     if (completedCount === updatedSteps.length && !showConfetti) {
       setShowConfetti(true)
-      // Hide confetti after 3 seconds
       setTimeout(() => setShowConfetti(false), 3000)
     }
   }
 
   const handleStepClick = async (step: OnboardingStep) => {
     if (step.completed) return
-    
-    // For student steps that don't have direct links
-    if (role === 'student' && (step.id === 'get-booking-link' || step.id === 'book-session' || step.id === 'join-classroom')) {
+
+    if (
+      role === 'student' &&
+      (step.id === 'get-booking-link' ||
+        step.id === 'book-session' ||
+        step.id === 'join-classroom')
+    ) {
       toast('Ask your tutor for a booking link to get started!', {
         icon: 'ℹ️',
         duration: 4000,
       })
       return
     }
-    
-    // Navigate to the step
+
+    if (step.id === 'get-student' && role === 'tutor') {
+      toast('Copy your booking link or use CSV import on the Classes page', {
+        duration: 5000,
+      })
+    }
+
     if (step.href !== '#') {
       window.location.href = step.href
     }
@@ -275,7 +354,7 @@ export default function OnboardingFlow({ role, onComplete, onDismiss }: Onboardi
         <div className="animate-pulse">
           <div className="h-4 bg-gray-200 rounded w-1/4 mb-4"></div>
           <div className="space-y-3">
-            {[1, 2, 3, 4].map(i => (
+            {[1, 2, 3, 4, 5].map((i) => (
               <div key={i} className="flex items-center space-x-3">
                 <div className="w-6 h-6 bg-gray-200 rounded-full"></div>
                 <div className="h-4 bg-gray-200 rounded w-3/4"></div>
@@ -287,63 +366,60 @@ export default function OnboardingFlow({ role, onComplete, onDismiss }: Onboardi
     )
   }
 
-  const completedSteps = steps.filter(s => s.completed).length
-  const totalSteps = steps.length
-  const isComplete = completedSteps === totalSteps
+  if (isDismissed) return null
 
-  // Don't show if dismissed
-  if (isDismissed) {
-    return null
-  }
+  const completedSteps = steps.filter((s) => s.completed).length
+  const totalSteps = steps.length
+  const requiredSteps = steps.filter((s) => s.required)
+  const requiredCompleted = requiredSteps.filter((s) => s.completed).length
+  const isComplete = requiredCompleted === requiredSteps.length
 
   return (
     <div className={`card ${isComplete ? 'bg-green-50 border-green-200' : ''}`}>
-      {/* Confetti Animation */}
       {showConfetti && (
         <div className="fixed inset-0 pointer-events-none z-50">
           <div className="absolute inset-0 flex items-center justify-center">
             <div className="text-6xl animate-bounce">🎉</div>
           </div>
-          <div className="absolute top-1/4 left-1/4 text-4xl animate-pulse">✨</div>
-          <div className="absolute top-1/3 right-1/4 text-3xl animate-pulse">🌟</div>
-          <div className="absolute bottom-1/3 left-1/3 text-4xl animate-bounce">🎊</div>
-          <div className="absolute bottom-1/4 right-1/3 text-3xl animate-pulse">✨</div>
         </div>
       )}
 
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h2 className={`text-xl font-semibold ${isComplete ? 'text-green-900' : 'text-gray-900'}`}>
-            {isComplete 
-              ? '🎉 Onboarding Complete!' 
-              : role === 'tutor' 
-                ? '🚀 Get Started as a Tutor' 
-                : '🎯 Get Started as a Student'
-            }
+          <h2
+            className={`text-xl font-semibold ${isComplete ? 'text-green-900' : 'text-gray-900'}`}
+          >
+            {isComplete
+              ? 'Workspace ready!'
+              : role === 'tutor'
+                ? "Let's set up your tutoring workspace"
+                : 'Get started as a student'}
           </h2>
-          <p className={`mt-1 ${isComplete ? 'text-green-800' : 'text-gray-600'}`}>
-            {isComplete 
-              ? 'You\'re all set up! You can now start using ClassroomLY to its full potential.'
-              : 'Complete these steps to set up your account'
-            }
+          <p
+            className={`mt-1 ${isComplete ? 'text-green-800' : 'text-gray-600'}`}
+          >
+            {isComplete
+              ? 'Your core setup is complete. Run a session and save notes to see the full workflow.'
+              : 'Complete these steps to get your first lesson running'}
           </p>
         </div>
         <div className="text-right">
-          <div className={`text-2xl font-bold ${isComplete ? 'text-green-600' : 'text-primary-600'}`}>
+          <div
+            className={`text-2xl font-bold ${isComplete ? 'text-green-600' : 'text-primary-600'}`}
+          >
             {completedSteps}/{totalSteps}
           </div>
           <div className="text-sm text-gray-500">steps completed</div>
         </div>
       </div>
 
-      {/* Progress Bar */}
       <div className="mb-6">
         <div className="flex justify-between text-sm text-gray-600 mb-2">
           <span>Progress</span>
           <span>{Math.round(progress)}%</span>
         </div>
         <div className="w-full bg-gray-200 rounded-full h-2">
-          <div 
+          <div
             className={`h-2 rounded-full transition-all duration-300 ${
               isComplete ? 'bg-green-600' : 'bg-primary-600'
             }`}
@@ -352,14 +428,13 @@ export default function OnboardingFlow({ role, onComplete, onDismiss }: Onboardi
         </div>
       </div>
 
-      {/* Steps */}
       <div className="space-y-4">
-        {steps.map((step, index) => (
+        {steps.map((step) => (
           <div
             key={step.id}
             className={`flex items-center space-x-4 p-4 rounded-lg border transition-all ${
-              step.completed 
-                ? 'bg-green-50 border-green-200' 
+              step.completed
+                ? 'bg-green-50 border-green-200'
                 : 'bg-gray-50 border-gray-200 hover:border-gray-300'
             }`}
           >
@@ -370,13 +445,15 @@ export default function OnboardingFlow({ role, onComplete, onDismiss }: Onboardi
                 <Circle className="w-6 h-6 text-gray-400" />
               )}
             </div>
-            
+
             <div className="flex-1">
               <div className="flex items-center space-x-2 mb-1">
                 {step.icon}
-                <h3 className={`font-medium ${
-                  step.completed ? 'text-green-900' : 'text-gray-900'
-                }`}>
+                <h3
+                  className={`font-medium ${
+                    step.completed ? 'text-green-900' : 'text-gray-900'
+                  }`}
+                >
                   {step.title}
                 </h3>
                 {step.required && (
@@ -385,18 +462,18 @@ export default function OnboardingFlow({ role, onComplete, onDismiss }: Onboardi
                   </span>
                 )}
               </div>
-              <p className={`text-sm ${
-                step.completed ? 'text-green-700' : 'text-gray-600'
-              }`}>
+              <p
+                className={`text-sm ${
+                  step.completed ? 'text-green-700' : 'text-gray-600'
+                }`}
+              >
                 {step.description}
               </p>
             </div>
 
             <div className="flex-shrink-0">
               {step.completed ? (
-                <span className="text-green-600 text-sm font-medium">
-                  ✓ Done
-                </span>
+                <span className="text-green-600 text-sm font-medium">Done</span>
               ) : (
                 <button
                   onClick={() => handleStepClick(step)}
@@ -411,49 +488,49 @@ export default function OnboardingFlow({ role, onComplete, onDismiss }: Onboardi
         ))}
       </div>
 
-      {/* Demo Data Option
-      <div className="mt-6">
-        <DemoDataSetup 
-          role={role} 
-          onComplete={() => {
-            setShowDemoData(false)
-            if (onComplete) onComplete()
-          }}
-        />
-      </div> */}
+      {showDemoData && role === 'tutor' && (
+        <div className="mt-6">
+          <DemoDataSetup
+            role="tutor"
+            onComplete={() => {
+              setShowDemoData(false)
+              loadOnboardingProgress()
+              onComplete?.()
+            }}
+          />
+        </div>
+      )}
 
-      {/* Help Text */}
       <div className="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
         <div className="flex items-start space-x-3">
           <Globe className="w-5 h-5 text-blue-600 mt-0.5 flex-shrink-0" />
           <div>
-            <h4 className="font-medium text-blue-900 mb-1">Need Help?</h4>
+            <h4 className="font-medium text-blue-900 mb-1">Need help?</h4>
             <p className="text-sm text-blue-800">
-              {role === 'tutor' 
-                ? 'Check out our tutor guide or contact support if you need assistance setting up your account.'
-                : 'Ask your tutor for help getting started, or contact support if you have questions.'
-              }
+              {role === 'tutor'
+                ? 'Use demo data to explore without a real student, or import your roster via CSV on the Classes page.'
+                : 'Ask your tutor for a booking link to get started.'}
             </p>
           </div>
         </div>
       </div>
 
-      {/* Dismiss Button */}
-      {isComplete && (
-        <div className="mt-6 flex justify-end">
+      <div className="mt-6 flex justify-end gap-3">
+        <button onClick={dismissOnboarding} className="btn-secondary text-sm">
+          Dismiss
+        </button>
+        {isComplete && (
           <button
             onClick={() => {
-              setIsDismissed(true)
-              if (onDismiss) {
-                onDismiss()
-              }
+              dismissOnboarding()
+              onComplete?.()
             }}
-            className="btn-secondary text-sm"
+            className="btn-primary text-sm"
           >
-            Dismiss
+            Go to Dashboard
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   )
 }

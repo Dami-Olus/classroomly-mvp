@@ -391,6 +391,16 @@ export default function PublicBookingPage() {
       await createSessions(sessions)
       console.log('Sessions created successfully')
 
+      const { Analytics } = await import('@/lib/analytics')
+      Analytics.track('booking_completed', {
+        class_id: classData.id,
+        session_count: formData.totalSessions,
+      })
+      Analytics.track('booking_received', {
+        class_id: classData.id,
+        session_count: formData.totalSessions,
+      })
+
       // Send booking confirmation emails
       try {
         const tutor = classData.tutor as any

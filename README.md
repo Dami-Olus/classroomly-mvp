@@ -1,218 +1,129 @@
-# Classroomly MVP
+# ClassroomLY MVP
 
-Classroomly is a web-based platform that simplifies the tutoring process by enabling tutors to create shareable booking links for their classes and providing an integrated classroom environment once sessions are booked.
+ClassroomLY is a web-based platform for independent tutors to create shareable booking links, manage students and sessions, and run integrated video classrooms.
 
-## 🚀 Tech Stack
+## Tech Stack
 
-- **Framework**: Next.js 14 with App Router
-- **Language**: TypeScript
-- **Styling**: Tailwind CSS
-- **Database & Auth**: Supabase
-- **Video Calling**: Daily.co
-- **Email**: Resend
-- **Deployment**: Vercel
-- **State Management**: Zustand
-- **Form Handling**: React Hook Form + Zod
+| Layer | Technology |
+|-------|------------|
+| Framework | Next.js 14 (App Router) |
+| Language | TypeScript |
+| Styling | Tailwind CSS |
+| Database & Auth | Supabase |
+| Video | Daily.co |
+| Email | Resend |
+| Analytics | PostHog, Vercel Analytics |
+| Monitoring | Sentry |
+| Deployment | Vercel |
 
-## 📦 Project Structure
+## Project Structure
 
 ```
-tutorlink-mvp/
-├── app/                    # Next.js 14 App Router
-│   ├── (auth)/            # Auth group routes
-│   ├── (dashboard)/       # Dashboard routes
-│   ├── api/               # API routes
-│   └── layout.tsx         # Root layout
-├── components/            # React components
-│   ├── auth/             # Authentication components
-│   ├── dashboard/        # Dashboard components
-│   ├── classroom/        # Classroom components
-│   └── ui/               # Reusable UI components
-├── lib/                  # Utility libraries
-│   ├── supabase/        # Supabase client
-│   ├── video/           # video.co integration
-│   └── utils/           # Helper functions
-├── types/               # TypeScript types
-├── hooks/               # Custom React hooks
-└── public/              # Static assets
+classroomly_mvp/
+├── app/                    # Pages & API routes
+├── components/             # React components
+├── docs/                   # All documentation
+├── hooks/                  # Custom hooks (auth, video, timezone)
+├── lib/                    # Supabase, email, timezone, utilities
+├── services/               # Classroom & whiteboard services
+├── supabase/migrations/    # Database migrations
+├── types/                  # TypeScript types
+└── __tests__/              # Unit tests
 ```
 
-## 🚦 Getting Started
+See [docs/development/PROJECT_STRUCTURE.md](docs/development/PROJECT_STRUCTURE.md) for the full layout.
+
+## Getting Started
 
 ### Prerequisites
 
-- Node.js >= 18.0.0
-- npm >= 9.0.0
-- Supabase account
-- video.co account
+- Node.js >= 18
+- npm >= 9
+- Supabase project
+- Daily.co account (for video)
 
 ### Installation
 
-1. **Clone the repository**
 ```bash
 cd classroomly_mvp
-```
-
-2. **Install dependencies**
-```bash
 npm install
-```
-
-3. **Set up Supabase**
-
-Create a new project at [supabase.com](https://supabase.com)
-
-Run the database migrations (see `/supabase/migrations/`)
-
-4. **Set up video.co**
-
-Sign up at [video.co](https://www.video.co)
-Get your API keys from the dashboard
-
-5. **Configure environment variables**
-
-Copy `.env.local.example` to `.env.local` and fill in your credentials:
-
-```bash
-cp .env.local.example .env.local
-```
-
-6. **Run the development server**
-```bash
+cp env.example .env.local
+# Fill in Supabase, Daily.co, and other keys in .env.local
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+Open [http://localhost:3000](http://localhost:3000).
 
-## 📋 Sprint Progress
+For detailed setup, see [docs/guides/setup/QUICKSTART.md](docs/guides/setup/QUICKSTART.md).
 
-### Sprint 1: Foundation & Authentication (Weeks 1-2) ✅
-- [x] Project setup with Next.js 14
-- [x] Supabase configuration
-- [x] User authentication (sign up/sign in)
-- [x] User profiles (tutor/student)
-- [x] Protected routes
-- [x] Role-based access control
-
-### Sprint 2: Tutor Profiles & Class Creation (Weeks 3-4) 🚧
-- [ ] Enhanced tutor profiles
-- [ ] Class creation system
-- [ ] Availability management
-- [ ] Time zone handling
-
-### Sprint 3: Shareable Links & Booking (Weeks 5-6)
-- [ ] Shareable booking links
-- [ ] Student booking interface
-- [ ] Email notifications
-- [ ] Booking conflict prevention
-
-### Sprint 4: Virtual Classroom Foundation (Weeks 7-8) ✅
-- [x] Daily.co integration
-- [x] Classroom interface
-- [x] Video calling with controls
-- [x] Screen sharing
-- [x] Session controls (mute, video, leave)
-
-### Sprint 5: Chat & File Sharing (Weeks 9-10)
-- [ ] Real-time chat with Supabase
-- [ ] File sharing
-- [ ] Material library
-- [ ] Notifications
-
-### Sprint 6: Rescheduling & MVP Polish (Weeks 11-12)
-- [ ] Rescheduling system
-- [ ] Session management
-- [ ] UI/UX polish
-- [ ] Launch preparation
-
-## 🎯 Core Features
-
-### For Tutors
-- Create detailed profiles with expertise and experience
-- Set up classes with subjects, duration, and pricing
-- Manage availability and time zones
-- Generate shareable booking links
-- Conduct virtual sessions with video.co
-- Share materials and resources
-- Track session history
-
-### For Students
-- Book sessions through shareable links
-- View tutor profiles and availability
-- Join virtual classrooms
-- Access shared materials
-- Chat with tutors
-- Manage bookings
-
-## 🛠️ Development Commands
+### Database (Supabase CLI)
 
 ```bash
-# Development
-npm run dev          # Start development server
-npm run build        # Build for production
+supabase login
+supabase link --project-ref YOUR_PROJECT_REF
+npm run db:push
+```
+
+Full CLI guide: [docs/guides/setup/SUPABASE_CLI.md](docs/guides/setup/SUPABASE_CLI.md).
+
+## Development Commands
+
+```bash
+npm run dev          # Start dev server
+npm run build        # Production build
 npm run start        # Start production server
-
-# Code Quality
-npm run lint         # Run ESLint
-npm run type-check   # Run TypeScript compiler check
-
-# Database
-npm run db:migrate   # Run Supabase migrations
-npm run db:reset     # Reset database
+npm run lint         # ESLint
+npm run type-check   # TypeScript check
+npm run db:push      # Apply migrations to linked Supabase project
+npm run db:reset     # Reset local Supabase DB (requires Docker)
 ```
 
-## 🔐 Environment Variables
+## Environment Variables
 
-| Variable | Description | Required |
-|----------|-------------|----------|
-| `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase project URL | Yes |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anonymous key | Yes |
-| `DAILY_API_KEY` | Daily.co API key | Yes (Sprint 4) |
-| `NEXT_PUBLIC_DAILY_DOMAIN` | Daily.co domain | Yes (Sprint 4) |
-| `RESEND_API_KEY` | Resend API key for emails | Optional (Sprint 3) |
-| `FROM_EMAIL` | Sender email address | Optional (Sprint 3) |
-| `NEXT_PUBLIC_APP_URL` | Application URL | Yes |
+Copy `env.example` to `.env.local` and configure:
 
-## 📚 Key Dependencies
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `NEXT_PUBLIC_SUPABASE_URL` | Yes | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Supabase anon key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Yes | Service role — required for file/avatar uploads via API routes |
+| `DAILY_API_KEY` | Yes | Daily.co API key |
+| `RESEND_API_KEY` | Optional | Email sending |
+| `NEXT_PUBLIC_APP_URL` | Yes | App URL (e.g. `http://localhost:3000`) |
+| `NEXT_PUBLIC_POSTHOG_KEY` | Optional | PostHog analytics |
+| `NEXT_PUBLIC_SENTRY_DSN` | Optional | Sentry error tracking |
 
-- **Next.js 14**: React framework with App Router
-- **Supabase**: Backend-as-a-Service (database, auth, storage)
-- **Daily.co**: Professional video calling infrastructure
-- **Resend**: Email service for notifications
-- **Tailwind CSS**: Utility-first CSS framework
-- **Zustand**: Lightweight state management
-- **React Hook Form**: Form handling
-- **Zod**: Schema validation
-- **ICS**: Calendar file generation
+## API Routes (uploads)
 
-## 🚀 Deployment
+| Route | Method | Description |
+|-------|--------|-------------|
+| `/api/upload/avatar` | POST | Profile picture upload (multipart form, field: `file`) |
+| `/api/upload/material` | POST | Session material upload (fields: `file`, `bookingId`) |
 
-### Vercel (Recommended)
+## Documentation
 
-1. Push your code to GitHub
-2. Import your repository in Vercel
-3. Add environment variables
-4. Deploy!
+All docs live in [`docs/`](docs/). Key entry points:
 
-```bash
-# Or use Vercel CLI
-npm i -g vercel
-vercel
-```
+| Document | Description |
+|----------|-------------|
+| [docs/INDEX.md](docs/INDEX.md) | Full documentation index |
+| [docs/audit/FULL_APPLICATION_AUDIT.md](docs/audit/FULL_APPLICATION_AUDIT.md) | Latest app health & security audit |
+| [docs/guides/user/ONBOARDING_GUIDE.md](docs/guides/user/ONBOARDING_GUIDE.md) | User quick start |
+| [docs/deployment/DEPLOYMENT_GUIDE.md](docs/deployment/DEPLOYMENT_GUIDE.md) | Production deployment |
+| [docs/troubleshooting/KNOWN_ISSUES.md](docs/troubleshooting/KNOWN_ISSUES.md) | Known limitations |
 
-## 📝 License
+## Core Features
 
-This project is proprietary and confidential.
+**Tutors:** profiles, classes, availability, booking links, video sessions, materials, session notes, rescheduling.
 
-## 🤝 Contributing
+**Students:** book via link, manage bookings, join classrooms, view notes and materials.
 
-This is a solo development project using Cursor AI for development acceleration.
+**Admin:** platform metrics dashboard.
 
-## 📧 Support
+## License
 
-For questions or support, contact: support@classroomly.com
+Proprietary and confidential.
 
 ---
 
-**Built with ❤️ using Next.js 14, Supabase, Daily.co, and Resend**
-
+Built with Next.js, Supabase, Daily.co, and Resend.

@@ -16,14 +16,15 @@ COMMENT ON COLUMN bookings.sessions_per_week IS 'Number of sessions per week for
 COMMENT ON COLUMN bookings.start_date IS 'Start date for the booking sessions';
 
 -- Update existing bookings to have a default value
--- For existing bookings, we'll calculate based on scheduled_slots
-UPDATE bookings 
+-- For existing bookings, calculate distinct days from scheduled_slots
+UPDATE bookings b
 SET sessions_per_week = (
-  SELECT COUNT(DISTINCT jsonb_array_elements(scheduled_slots)->>'day')
-  FROM bookings b2 
-  WHERE b2.id = bookings.id
+  SELECT COUNT(DISTINCT elem->>'day')
+  FROM jsonb_array_elements(b.scheduled_slots) AS elem
 )
-WHERE sessions_per_week IS NULL;
+WHERE b.sessions_per_week IS NULL
+  AND b.scheduled_slots IS NOT NULL
+  AND jsonb_array_length(b.scheduled_slots) > 0;
 
 -- Set default value for any remaining NULL values
 UPDATE bookings 

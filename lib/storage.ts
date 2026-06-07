@@ -53,51 +53,28 @@ export const validateFile = (file: File): { valid: boolean; error?: string } => 
 export const uploadFile = async (
   file: File,
   bookingId: string,
-  userId: string
+  _userId: string
 ): Promise<UploadResult> => {
-  const supabase = createClient()
-
-  // Validate file
   const validation = validateFile(file)
   if (!validation.valid) {
     throw new Error(validation.error)
   }
 
-  // Generate unique file path
-  const timestamp = Date.now()
-  const sanitizedFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_')
-  const filePath = `${bookingId}/${timestamp}_${sanitizedFileName}`
+  const formData = new FormData()
+  formData.append('file', file)
+  formData.append('bookingId', bookingId)
 
-  // Upload to Supabase Storage
-  const { data, error } = await supabase.storage
-    .from('materials')
-    .upload(filePath, file, {
-      cacheControl: '3600',
-      upsert: false,
-    })
+  const response = await fetch('/api/upload/material', {
+    method: 'POST',
+    body: formData,
+  })
 
-  if (error) {
-    console.error('Upload error:', error)
-    throw new Error(`Failed to upload file: ${error.message}`)
+  const result = await response.json()
+  if (!response.ok) {
+    throw new Error(result.error || 'Failed to upload file')
   }
 
-  // Get signed URL for private bucket (expires in 1 year)
-  const { data: signedUrlData, error: urlError } = await supabase.storage
-    .from('materials')
-    .createSignedUrl(data.path, 31536000) // 1 year expiry
-
-  if (urlError) {
-    console.error('Error creating signed URL:', urlError)
-    throw new Error(`Failed to generate file URL: ${urlError.message}`)
-  }
-
-  return {
-    url: signedUrlData.signedUrl,
-    path: data.path,
-    fileName: file.name,
-    fileSize: file.size,
-    fileType: file.type,
-  }
+  return result.data
 }
 
 export const deleteFile = async (filePath: string): Promise<void> => {

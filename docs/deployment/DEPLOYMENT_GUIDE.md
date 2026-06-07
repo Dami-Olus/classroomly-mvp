@@ -50,24 +50,22 @@ Deploy to Vercel (frontend/backend) + Supabase (database/storage/auth)
    **Migration 1: Initial Schema**
    - Copy: `supabase/migrations/001_initial_schema.sql`
    - Paste and Execute
-   - ⚠️ If you get "type already exists" errors, use `001_initial_schema_fixed.sql` instead
+   - ⚠️ Fresh project only — re-running drops existing public tables
 
-   **Migration 2: Auth Fix** (skip if no issues)
-   - `supabase/migrations/004_absolute_fix.sql`
-
-   **Migration 3: Booking RLS**
+   **Migration 2: Booking RLS**
+   - `supabase/migrations/005_fix_booking_rls.sql`
    - `supabase/migrations/006_force_public_booking.sql`
 
-   **Migration 4: Global Availability**
+   **Migration 3: Global Availability**
    - `supabase/migrations/007_global_tutor_availability.sql`
 
-   **Migration 5: Session Materials**
+   **Migration 4: Session Materials**
    - `supabase/migrations/008_session_materials.sql`
 
-   **Migration 6: Rescheduling**
+   **Migration 5: Rescheduling**
    - `supabase/migrations/009_rescheduling_system.sql`
 
-   **Migration 7: Session Notes**
+   **Migration 6: Session Notes**
    - `supabase/migrations/010_session_notes.sql`
 
 3. **Verify tables created:**
@@ -96,7 +94,13 @@ Deploy to Vercel (frontend/backend) + Supabase (database/storage/auth)
    - File size limit: `10485760` (10MB)
    - Click "Create bucket"
 
-4. **Add Storage Policies (SQL Editor):**
+4. **Apply storage policies via migration:**
+
+   Run `npm run db:push` to apply `021_storage_policies.sql` (avatars + materials RLS).
+
+   Uploads are handled server-side by `/api/upload/avatar` and `/api/upload/material` using `SUPABASE_SERVICE_ROLE_KEY`.
+
+5. **Manual storage policies (SQL Editor)** — only if not using CLI:
    
    **For avatars bucket:**
    ```sql

@@ -87,10 +87,14 @@ export default function TutorDashboard() {
       setTotalBookings(bookings || [])
       setActiveClassrooms(tutorClassrooms)
       setUniqueStudents(studentIds)
-      
-      // Show onboarding for new tutors who haven't dismissed it
-      // Check localStorage for dismissal status
-      const hasDismissedOnboarding = localStorage.getItem('onboarding-dismissed') === 'true'
+
+      const { data: tutorPrefs } = await supabase
+        .from('tutors')
+        .select('onboarding_dismissed_at')
+        .eq('id', tutorData.id)
+        .single()
+
+      const hasDismissedOnboarding = !!tutorPrefs?.onboarding_dismissed_at
       setOnboardingDismissed(hasDismissedOnboarding)
       setShowOnboarding(!hasDismissedOnboarding)
     } catch (error) {
@@ -373,8 +377,6 @@ export default function TutorDashboard() {
                   console.log('Onboarding completed, but keeping tracker visible')
                 }}
                 onDismiss={() => {
-                  // Mark onboarding as dismissed in localStorage
-                  localStorage.setItem('onboarding-dismissed', 'true')
                   setShowOnboarding(false)
                   setOnboardingDismissed(true)
                 }}

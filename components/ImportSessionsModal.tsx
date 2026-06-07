@@ -99,6 +99,14 @@ export default function ImportSessionsModal({
         toast.success(
           `✅ Import successful! Created ${result.bookingsCreated} bookings and ${result.sessionsCreated} sessions.`
         )
+        const { Analytics } = await import('@/lib/analytics')
+        Analytics.track('sessions_imported', {
+          count: result.bookingsCreated,
+        })
+        Analytics.track('booking_received', {
+          class_id: classId,
+          session_count: result.sessionsCreated,
+        })
         onSuccess()
       } else {
         throw new Error(result.error || 'Import failed')

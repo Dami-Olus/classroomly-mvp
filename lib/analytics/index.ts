@@ -14,7 +14,7 @@ export class Analytics {
 
   // Track event
   static track(event: string, properties?: Record<string, any>) {
-    if (typeof window === 'undefined') return
+    if (typeof window === 'undefined' || !process.env.NEXT_PUBLIC_POSTHOG_KEY) return
 
     posthog.capture(event, properties)
   }

@@ -125,6 +125,13 @@ export default function SessionNotesForm({
         toast.success('Session notes saved!')
       }
 
+      const { Analytics } = await import('@/lib/analytics')
+      Analytics.track('session_notes_saved', {
+        booking_id: bookingId,
+        session_id: sessionId,
+      })
+      Analytics.track('note_added', { type: 'session' })
+
       onSave()
     } catch (error: any) {
       console.error('Error saving session notes:', error)

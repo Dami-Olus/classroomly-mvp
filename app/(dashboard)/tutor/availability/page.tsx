@@ -93,6 +93,8 @@ export default function AvailabilityPage() {
       if (error) throw error
 
       toast.success('Availability updated successfully!')
+      const { Analytics } = await import('@/lib/analytics')
+      Analytics.track('availability_set')
       
       // Optional: redirect to classes
       // router.push('/tutor/classes')

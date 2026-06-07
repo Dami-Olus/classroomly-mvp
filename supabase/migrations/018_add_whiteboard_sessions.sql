@@ -10,12 +10,36 @@ CREATE TABLE IF NOT EXISTS whiteboard_sessions (
 -- Add RLS policy for whiteboard sessions
 ALTER TABLE whiteboard_sessions ENABLE ROW LEVEL SECURITY;
 
--- Policy: Users can access whiteboard sessions for their classrooms
+DROP POLICY IF EXISTS "Users can access whiteboard sessions for their classrooms" ON whiteboard_sessions;
+
+-- room_id matches classrooms.room_url (used by the video classroom page)
 CREATE POLICY "Users can access whiteboard sessions for their classrooms" ON whiteboard_sessions
   FOR ALL USING (
     room_id IN (
-      SELECT id FROM classrooms 
-      WHERE tutor_id = auth.uid() OR student_id = auth.uid()
+      SELECT cr.room_url
+      FROM classrooms cr
+      JOIN bookings b ON b.id = cr.booking_id
+      WHERE b.student_id = auth.uid()
+         OR b.class_id IN (
+           SELECT c.id
+           FROM classes c
+           JOIN tutors t ON t.id = c.tutor_id
+           WHERE t.user_id = auth.uid()
+         )
+    )
+  )
+  WITH CHECK (
+    room_id IN (
+      SELECT cr.room_url
+      FROM classrooms cr
+      JOIN bookings b ON b.id = cr.booking_id
+      WHERE b.student_id = auth.uid()
+         OR b.class_id IN (
+           SELECT c.id
+           FROM classes c
+           JOIN tutors t ON t.id = c.tutor_id
+           WHERE t.user_id = auth.uid()
+         )
     )
   );
 
@@ -31,6 +55,8 @@ BEGIN
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS update_whiteboard_sessions_updated_at ON whiteboard_sessions;
 
 CREATE TRIGGER update_whiteboard_sessions_updated_at
   BEFORE UPDATE ON whiteboard_sessions

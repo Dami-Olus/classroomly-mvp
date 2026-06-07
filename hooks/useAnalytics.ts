@@ -12,22 +12,25 @@ export function useAnalytics() {
       Analytics.identify(user.id, {
         email: user.email,
         role: user.role,
-        created_at: user.created_at
+        created_at: user.created_at,
       })
     }
   }, [user])
 
   return {
-    // User events
     trackSignup: (role: string) => {
+      Analytics.track('tutor_signed_up', { role })
       Analytics.track('user_signup', { role })
     },
-    
+
     trackProfileComplete: () => {
       Analytics.track('profile_completed')
     },
 
-    // Tutor events
+    trackAvailabilitySet: () => {
+      Analytics.track('availability_set')
+    },
+
     trackClassCreated: (classData: {
       subject: string
       duration: number
@@ -40,7 +43,6 @@ export function useAnalytics() {
       Analytics.track('booking_link_shared', { method })
     },
 
-    // Student events
     trackBookingStarted: (classId: string) => {
       Analytics.track('booking_started', { class_id: classId })
     },
@@ -50,25 +52,36 @@ export function useAnalytics() {
       session_count: number
     }) => {
       Analytics.track('booking_completed', bookingData)
+      Analytics.track('booking_received', bookingData)
     },
 
-    // Session events
+    trackBookingViewed: (bookingId: string) => {
+      Analytics.track('booking_viewed', { booking_id: bookingId })
+    },
+
     trackSessionStarted: (sessionId: string) => {
       Analytics.track('session_started', { session_id: sessionId })
     },
 
     trackSessionCompleted: (sessionId: string, duration: number) => {
-      Analytics.track('session_completed', { 
+      Analytics.track('session_completed', {
         session_id: sessionId,
-        duration 
+        duration,
       })
     },
 
-    // Feature usage
+    trackSessionNotesSaved: (bookingId: string, sessionId?: string) => {
+      Analytics.track('session_notes_saved', {
+        booking_id: bookingId,
+        session_id: sessionId,
+      })
+      Analytics.track('note_added', { type: 'session' })
+    },
+
     trackMaterialUploaded: (fileType: string, size: number) => {
-      Analytics.track('material_uploaded', { 
-        file_type: fileType, 
-        size_bytes: size 
+      Analytics.track('material_uploaded', {
+        file_type: fileType,
+        size_bytes: size,
       })
     },
 
@@ -84,11 +97,8 @@ export function useAnalytics() {
       Analytics.track('sessions_imported', { count })
     },
 
-    // Report events
     trackReportGenerated: (reportType: string) => {
       Analytics.track('report_generated', { type: reportType })
     },
   }
 }
-
-

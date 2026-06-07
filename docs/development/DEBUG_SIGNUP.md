@@ -86,34 +86,13 @@ DELETE FROM profiles WHERE email = 'test@example.com';
 
 ### Step 6: Re-create the Trigger (If Needed)
 
-If the trigger is missing or broken, run this:
+If the trigger is missing or broken, run the signup fix migration in SQL Editor:
 
-```sql
--- Drop existing trigger and function (if any)
-DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
-DROP FUNCTION IF EXISTS public.handle_new_user();
-
--- Recreate the function
-CREATE OR REPLACE FUNCTION public.handle_new_user()
-RETURNS TRIGGER AS $$
-BEGIN
-  INSERT INTO public.profiles (id, email, first_name, last_name, role)
-  VALUES (
-    NEW.id,
-    NEW.email,
-    COALESCE(NEW.raw_user_meta_data->>'first_name', ''),
-    COALESCE(NEW.raw_user_meta_data->>'last_name', ''),
-    COALESCE((NEW.raw_user_meta_data->>'role')::user_role, 'student')
-  );
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
--- Recreate the trigger
-CREATE TRIGGER on_auth_user_created
-  AFTER INSERT ON auth.users
-  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
 ```
+supabase/migrations/017_fix_tutor_profile_creation.sql
+```
+
+This replaces the basic profile trigger with one that also creates tutor records and handles errors safely.
 
 ### Step 7: Try Signup Again
 

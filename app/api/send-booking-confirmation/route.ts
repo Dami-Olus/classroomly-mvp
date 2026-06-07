@@ -4,12 +4,14 @@ import {
   generateBookingConfirmationEmail,
   generateTutorBookingNotificationEmail,
 } from '@/lib/email/templates-html'
+import { requireAuth, verifyBookingEmailAccess } from '@/lib/api/auth'
 
 export async function POST(request: NextRequest) {
   try {
-    // Check if Resend is configured
+    const auth = await requireAuth()
+    if (auth.error) return auth.error
+
     if (!process.env.RESEND_API_KEY || process.env.RESEND_API_KEY === 'placeholder') {
-      console.error('📧 RESEND_API_KEY not configured')
       return NextResponse.json(
         { error: 'Email service not configured. RESEND_API_KEY is missing.' },
         { status: 500 }
@@ -30,14 +32,26 @@ export async function POST(request: NextRequest) {
       notes,
     } = body
 
-    console.log('📧 Sending booking confirmation emails...')
-    console.log('📧 Student:', { name: studentName, email: studentEmail })
-    console.log('📧 Tutor:', { name: tutorName, email: tutorEmail })
-    console.log('📧 FROM_EMAIL:', FROM_EMAIL)
-    console.log('📧 FROM_NAME:', FROM_NAME)
-    console.log('📧 RESEND_API_KEY configured:', !!process.env.RESEND_API_KEY)
+    if (!bookingId) {
+      return NextResponse.json(
+        { error: 'bookingId is required' },
+        { status: 400 }
+      )
+    }
 
-    // Send confirmation email to student
+    const hasAccess = await verifyBookingEmailAccess(
+      auth.supabase,
+      auth.user,
+      bookingId
+    )
+
+    if (!hasAccess) {
+      return NextResponse.json(
+        { error: 'Forbidden: no access to this booking' },
+        { status: 403 }
+      )
+    }
+
     const studentEmailHtml = generateBookingConfirmationEmail({
       studentName,
       tutorName,
@@ -48,7 +62,6 @@ export async function POST(request: NextRequest) {
       bookingId,
     })
 
-    console.log('📧 Sending student email...')
     const studentEmailResult = await resend.emails.send({
       from: `${FROM_NAME} <${FROM_EMAIL}>`,
       to: studentEmail,
@@ -56,17 +69,6 @@ export async function POST(request: NextRequest) {
       html: studentEmailHtml,
     })
 
-    console.log('📧 Student email result:', studentEmailResult)
-
-    // Check if student email failed
-    if (studentEmailResult.error) {
-      console.error('📧 Student email failed:', studentEmailResult.error)
-      if (studentEmailResult.error.message?.includes('testing emails')) {
-        console.error('📧 Resend domain not verified. Please verify domain at resend.com/domains')
-      }
-    }
-
-    // Send notification email to tutor
     const tutorEmailHtml = generateTutorBookingNotificationEmail({
       tutorName,
       studentName,
@@ -76,7 +78,6 @@ export async function POST(request: NextRequest) {
       notes,
     })
 
-    console.log('📧 Sending tutor email...')
     const tutorEmailResult = await resend.emails.send({
       from: `${FROM_NAME} <${FROM_EMAIL}>`,
       to: tutorEmail,
@@ -84,27 +85,13 @@ export async function POST(request: NextRequest) {
       html: tutorEmailHtml,
     })
 
-    console.log('📧 Tutor email result:', tutorEmailResult)
-
-    // Check if tutor email failed
-    if (tutorEmailResult.error) {
-      console.error('📧 Tutor email failed:', tutorEmailResult.error)
-      if (tutorEmailResult.error.message?.includes('testing emails')) {
-        console.error('📧 Resend domain not verified. Please verify domain at resend.com/domains')
-      }
-    }
-
     return NextResponse.json({
       success: true,
       studentEmail: studentEmailResult,
       tutorEmail: tutorEmailResult,
     })
-  } catch (error: any) {
-    console.error('📧 Error sending emails:', error)
-    return NextResponse.json(
-      { error: error.message || 'Failed to send emails' },
-      { status: 500 }
-    )
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Failed to send emails'
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }
-

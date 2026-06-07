@@ -1,8 +1,26 @@
 # Avatars Bucket Setup Guide
 
+## How uploads work (current architecture)
+
+Profile pictures are uploaded through a **server-side API route**, not directly from the browser:
+
+| Route | Purpose |
+|-------|---------|
+| `POST /api/upload/avatar` | Validates auth, uploads to Supabase Storage via service role |
+
+The client component `ProfileImageUpload.tsx` sends a `FormData` request to this route. The route uses `lib/supabase/admin.ts` (service role) to write to the `avatars` bucket.
+
+Storage RLS policies are applied by migration `021_storage_policies.sql` when you run `npm run db:push`.
+
+---
+
 ## 🖼️ Quick Fix: "Bucket Not Found" Error
 
-If you're getting a "bucket not found" error when trying to upload a profile picture, you need to create the `avatars` storage bucket in Supabase.
+If you're getting a "bucket not found" error when trying to upload a profile picture:
+
+1. Create the `avatars` storage bucket in Supabase (name must be **`avatars`**, not `avatar`)
+2. Ensure `SUPABASE_SERVICE_ROLE_KEY` is set in `.env.local`
+3. Run `npm run db:push` to apply storage policies
 
 ---
 
@@ -185,15 +203,20 @@ USING (bucket_id = 'avatars' AND owner = auth.uid());
 ## 📝 Technical Details
 
 ### File Path Structure
-- Files are stored as: `avatars/{user-id}-{timestamp}-{random}.{ext}`
-- Example: `avatars/123e4567-e89b-12d3-a456-426614174000-1699123456789-abc123.jpg`
+- Files are stored in the `avatars` bucket as: `{user-id}-{timestamp}-{random}.{ext}`
+- Example: `123e4567-e89b-12d3-a456-426614174000-1699123456789-abc123.jpg`
 
 ### Security
-- Users can only upload files with their own user ID in the filename
+- Uploads require authentication (`requireAuth` on the API route)
+- Server validates file type (images only) and size (5MB max)
+- Service role writes to storage; RLS policies provide defense-in-depth
 - Anyone can view avatars (public bucket)
-- Users can only delete their own avatars
 - File size limited to 5MB
 - Only image files allowed
+
+### Common misconfiguration
+- **Wrong bucket name:** The bucket must be named `avatars` (plural). A bucket named `avatar` will not work.
+- **`listBuckets()` from the browser always returns empty** — do not use it to check bucket existence; use the dashboard or service role instead.
 
 ---
 

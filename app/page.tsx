@@ -2,18 +2,19 @@ import Link from 'next/link'
 import {
   Calendar,
   Video,
-  Share2,
-  MessageSquare,
   FileText,
   Clock,
   BookOpen,
+  Play,
+  AlertCircle,
 } from 'lucide-react'
-import Changelog from '@/components/Changelog'
+
+const DEMO_VIDEO_URL =
+  process.env.NEXT_PUBLIC_DEMO_VIDEO_URL ?? '#demo'
 
 export default function HomePage() {
   return (
     <div>
-      {/* Navbar */}
       <nav className="bg-white border-b border-secondary-200 sticky top-0 z-50">
         <div className="container-custom">
           <div className="flex items-center justify-between h-16">
@@ -28,137 +29,175 @@ export default function HomePage() {
                 Login
               </Link>
               <Link href="/signup" className="btn-primary">
-                Sign Up
+                Start Free
               </Link>
             </div>
           </div>
         </div>
       </nav>
 
-      {/* Hero Section */}
       <section className="bg-gradient-to-br from-primary-600 to-primary-800 text-white py-20">
         <div className="container-custom">
           <div className="max-w-3xl mx-auto text-center">
-            <h1 className="text-5xl font-bold mb-6">
-              Simplify Your Tutoring Journey
+            <h1 className="text-4xl sm:text-5xl font-bold mb-6">
+              Stop jumping between five apps for every lesson.
             </h1>
             <p className="text-xl mb-8 text-primary-100">
-              Create shareable booking links, manage sessions, and conduct
-              classes—all in one seamless platform.
+              Stop switching between calendars, video calls, spreadsheets, and
+              file folders. Classroomly helps independent tutors schedule
+              lessons, teach online, and keep session notes and materials
+              together — so nothing gets lost between tools.
             </p>
-            <div className="flex justify-center gap-4">
+            <div className="flex flex-col sm:flex-row justify-center gap-4">
               <Link
                 href="/signup"
                 className="bg-white text-primary-600 px-8 py-3 rounded-lg font-semibold hover:bg-primary-50 transition-all"
               >
-                Get Started Free
+                Start Free
               </Link>
-              <Link
-                href="/login"
-                className="bg-primary-700 text-white px-8 py-3 rounded-lg font-semibold hover:bg-primary-800 transition-all border-2 border-white"
+              <a
+                href={DEMO_VIDEO_URL}
+                className="bg-primary-700 text-white px-8 py-3 rounded-lg font-semibold hover:bg-primary-800 transition-all border-2 border-white inline-flex items-center justify-center gap-2"
               >
-                Sign In
-              </Link>
+                <Play className="w-5 h-5" />
+                Watch Demo
+              </a>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Features Section */}
       <section className="py-20">
         <div className="container-custom">
-          <h2 className="text-4xl font-bold text-center mb-12">
-            Everything You Need in One Platform
+          <h2 className="text-3xl sm:text-4xl font-bold text-center mb-4">
+            Does this sound familiar?
           </h2>
-          <div className="grid md:grid-cols-3 gap-8">
-            <FeatureCard
-              icon={<Share2 className="w-8 h-8 text-primary-600" />}
-              title="Shareable Booking Links"
-              description="Create unique links for each class and share them anywhere. Students can book sessions instantly without complex sign-ups."
-            />
-            <FeatureCard
-              icon={<Calendar className="w-8 h-8 text-primary-600" />}
-              title="Flexible Scheduling"
-              description="Set your availability and let students book at their convenience. Easy rescheduling options for both parties."
-            />
-            <FeatureCard
-              icon={<Video className="w-8 h-8 text-primary-600" />}
-              title="Integrated Classroom"
-              description="Conduct sessions with built-in video calling powered by video.co. Screen sharing and interactive whiteboard included."
-            />
-            <FeatureCard
-              icon={<MessageSquare className="w-8 h-8 text-primary-600" />}
-              title="Real-time Chat"
-              description="Communicate seamlessly before, during, and after sessions with integrated messaging."
-            />
-            <FeatureCard
-              icon={<FileText className="w-8 h-8 text-primary-600" />}
-              title="Material Sharing"
-              description="Upload and share study materials, assignments, and resources directly within the classroom."
-            />
-            <FeatureCard
-              icon={<Clock className="w-8 h-8 text-primary-600" />}
-              title="Session Management"
-              description="Track completed sessions, manage bookings, and maintain comprehensive session history."
-            />
+          <p className="text-center text-secondary-600 mb-12 max-w-2xl mx-auto">
+            Independent tutoring today means stitching together tools that were
+            never meant to work together.
+          </p>
+          <div className="max-w-2xl mx-auto space-y-4">
+            <ProblemItem text="Scheduling in Calendly or Google Calendar" />
+            <ProblemItem text="Teaching in Zoom" />
+            <ProblemItem text="Notes in Google Docs or notebooks" />
+            <ProblemItem text="Files scattered across Google Drive" />
+            <ProblemItem text="Progress tracked in spreadsheets" />
           </div>
+          <p className="text-center text-lg font-medium text-secondary-800 mt-10 max-w-xl mx-auto">
+            Nothing is connected. So every student lives in fragments.
+          </p>
         </div>
       </section>
 
-      {/* How It Works */}
       <section className="bg-secondary-50 py-20">
         <div className="container-custom">
-          <h2 className="text-4xl font-bold text-center mb-12">
-            How It Works
+          <h2 className="text-3xl sm:text-4xl font-bold text-center mb-4">
+            One connected workflow for every lesson
           </h2>
-          <div className="max-w-4xl mx-auto">
-            <div className="space-y-8">
-              <Step
-                number={1}
-                title="Create Your Class"
-                description="Set up your tutoring class with subject, duration, pricing, and availability."
-              />
-              <Step
-                number={2}
-                title="Share Your Link"
-                description="Get a unique booking link and share it with students via email, social media, or messaging apps."
-              />
-              <Step
-                number={3}
-                title="Students Book Sessions"
-                description="Students view your availability and book sessions that fit their schedule—no account required."
-              />
-              <Step
-                number={4}
-                title="Conduct Sessions"
-                description="Meet in your integrated virtual classroom with all the tools you need to teach effectively."
-              />
-            </div>
+          <p className="text-center text-secondary-600 mb-12 max-w-2xl mx-auto">
+            Classroomly ties scheduling, teaching, and session history to each
+            booking — so you stop reconstructing what happened last week.
+          </p>
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+            <WorkflowCard
+              icon={<Calendar className="w-8 h-8 text-primary-600" />}
+              title="Get Booked"
+              description="Share a booking link and let students schedule based on your availability. Import existing students via CSV."
+            />
+            <WorkflowCard
+              icon={<Video className="w-8 h-8 text-primary-600" />}
+              title="Teach Online"
+              description="Conduct lessons inside Classroomly with built-in video and an interactive whiteboard."
+            />
+            <WorkflowCard
+              icon={<FileText className="w-8 h-8 text-primary-600" />}
+              title="Document the Lesson"
+              description="Record session notes, topics covered, and homework — all saved to the booking history."
+            />
+            <WorkflowCard
+              icon={<BookOpen className="w-8 h-8 text-primary-600" />}
+              title="Share Resources"
+              description="Upload and share study materials and assignments tied to each session."
+            />
+            <WorkflowCard
+              icon={<Clock className="w-8 h-8 text-primary-600" />}
+              title="Track Over Time"
+              description="View completed sessions, progress reports, and a full history for each booking."
+            />
           </div>
         </div>
       </section>
 
-      {/* CTA Section */}
+      <section className="py-20">
+        <div className="container-custom">
+          <h2 className="text-3xl sm:text-4xl font-bold text-center mb-12">
+            How It Works
+          </h2>
+          <div className="max-w-4xl mx-auto space-y-8">
+            <Step
+              number={1}
+              title="Create your class"
+              description="Set up a class with your subject, duration, and availability."
+            />
+            <Step
+              number={2}
+              title="Get your first student"
+              description="Share your booking link or import existing students from a spreadsheet."
+            />
+            <Step
+              number={3}
+              title="Teach and document"
+              description="Run lessons in the built-in classroom, then save notes and materials to the booking."
+            />
+            <Step
+              number={4}
+              title="Pick up where you left off"
+              description="Return to the booking anytime for session history, notes, and resources."
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="py-12 bg-amber-50 border-y border-amber-200">
+        <div className="container-custom">
+          <div className="max-w-2xl mx-auto flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+            <p className="text-amber-900 text-sm sm:text-base">
+              <strong>Note for students:</strong> Students need a free
+              Classroomly account to book sessions. This lets them track
+              upcoming lessons and access shared materials from their dashboard.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="py-16">
+        <div className="container-custom text-center">
+          <p className="text-secondary-600 mb-2">Built with feedback from</p>
+          <p className="text-xl font-semibold text-secondary-900">
+            independent tutors
+          </p>
+        </div>
+      </section>
+
       <section className="bg-primary-600 text-white py-20">
         <div className="container-custom text-center">
-          <h2 className="text-4xl font-bold mb-6">Ready to Get Started?</h2>
-          <p className="text-xl mb-8 text-primary-100">
-            Join hundreds of tutors who are simplifying their tutoring business
-            with Classroomly.
+          <h2 className="text-3xl sm:text-4xl font-bold mb-6">
+            Spend more time teaching. Less time managing.
+          </h2>
+          <p className="text-xl mb-8 text-primary-100 max-w-2xl mx-auto">
+            Stop reconstructing student history from five different apps. Start
+            organizing your tutoring business properly.
           </p>
           <Link
             href="/signup"
             className="bg-white text-primary-600 px-8 py-3 rounded-lg font-semibold hover:bg-primary-50 transition-all inline-block"
           >
-            Start Your Free Trial
+            Start Free
           </Link>
         </div>
       </section>
 
-      {/* Changelog Section */}
-      <Changelog />
-
-      {/* Footer */}
       <footer className="bg-white border-t border-secondary-200 py-8">
         <div className="container-custom">
           <p className="text-center text-secondary-600">
@@ -170,7 +209,16 @@ export default function HomePage() {
   )
 }
 
-function FeatureCard({
+function ProblemItem({ text }: { text: string }) {
+  return (
+    <div className="flex items-center gap-3 p-4 bg-white rounded-lg border border-secondary-200">
+      <div className="w-2 h-2 rounded-full bg-primary-500 flex-shrink-0" />
+      <p className="text-secondary-700">{text}</p>
+    </div>
+  )
+}
+
+function WorkflowCard({
   icon,
   title,
   description,
@@ -211,4 +259,3 @@ function Step({
     </div>
   )
 }
-

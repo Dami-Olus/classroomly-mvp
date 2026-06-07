@@ -4,21 +4,32 @@
 
 The Session Materials feature allows tutors and students to upload and share files for each booking session. Files are stored securely in Supabase Storage with proper access control.
 
+### How uploads work (current architecture)
+
+| Component | Role |
+|-----------|------|
+| `FileUpload.tsx` | Client UI (drag-and-drop) |
+| `lib/storage.ts` → `uploadFile()` | Calls `POST /api/upload/material` |
+| `app/api/upload/material/route.ts` | Validates auth + booking access, uploads via service role |
+| `lib/supabase/admin.ts` | Service-role Supabase client for storage writes |
+
 ---
 
 ## 🚀 Setup Steps
 
-### Step 1: Run Database Migration
+### Step 1: Run Database Migrations
 
-1. Open Supabase SQL Editor
-2. Go to: https://supabase.com/dashboard/project/YOUR_PROJECT/editor
-3. Copy and paste: `supabase/migrations/008_session_materials.sql`
-4. Execute the migration
+**Recommended — Supabase CLI:**
 
-**What this does:**
-- Creates `session_materials` table
-- Sets up RLS policies (only booking participants can access)
-- Creates indexes for performance
+```bash
+supabase login
+supabase link --project-ref YOUR_PROJECT_REF
+npm run db:push
+```
+
+This applies all migrations including `008_session_materials.sql` (materials table) and `021_storage_policies.sql` (storage RLS).
+
+**Manual alternative:** Run each file in `supabase/migrations/` in order via the SQL Editor.
 
 ---
 
@@ -41,50 +52,13 @@ The Session Materials feature allows tutors and students to upload and share fil
 
 ---
 
-### Step 3: Set Storage Policies
+### Step 3: Apply Storage Policies
 
-In the Storage bucket settings for `materials`, add these policies:
+Storage policies for both `avatars` and `materials` buckets are in **`021_storage_policies.sql`**. They are applied automatically when you run `npm run db:push`.
 
-**Policy 1: Participants can upload**
-```sql
-CREATE POLICY "Participants can upload" ON storage.objects FOR INSERT
-WITH CHECK (
-  bucket_id = 'materials' AND
-  auth.uid() IS NOT NULL AND
-  EXISTS (
-    SELECT 1 FROM bookings b
-    JOIN classes c ON b.class_id = c.id
-    JOIN tutors t ON c.tutor_id = t.id
-    WHERE b.id::text = (storage.foldername(name))[1]
-    AND (b.student_id = auth.uid() OR t.user_id = auth.uid())
-  )
-);
-```
+If you need to apply manually, run the contents of `supabase/migrations/021_storage_policies.sql` in the SQL Editor.
 
-**Policy 2: Participants can view**
-```sql
-CREATE POLICY "Participants can view" ON storage.objects FOR SELECT
-USING (
-  bucket_id = 'materials' AND
-  auth.uid() IS NOT NULL AND
-  EXISTS (
-    SELECT 1 FROM bookings b
-    JOIN classes c ON b.class_id = c.id
-    JOIN tutors t ON c.tutor_id = t.id
-    WHERE b.id::text = (storage.foldername(name))[1]
-    AND (b.student_id = auth.uid() OR t.user_id = auth.uid())
-  )
-);
-```
-
-**Policy 3: Uploader can delete**
-```sql
-CREATE POLICY "Uploader can delete" ON storage.objects FOR DELETE
-USING (
-  bucket_id = 'materials' AND
-  owner = auth.uid()
-);
-```
+**Required env var:** `SUPABASE_SERVICE_ROLE_KEY` must be set in `.env.local` — the upload API routes use it for server-side storage writes.
 
 ---
 
@@ -184,17 +158,18 @@ Each booking has its own folder, files are prefixed with timestamp to avoid nami
 ### Issue: "Failed to upload file"
 
 **Check:**
-1. Storage bucket `materials` exists
-2. Storage policies are set
-3. You're authenticated
-4. You're a participant in the booking
-5. File size < 10MB
-6. File type is allowed
+1. Storage bucket `materials` exists (private)
+2. `npm run db:push` has been run (applies `021_storage_policies.sql`)
+3. `SUPABASE_SERVICE_ROLE_KEY` is set in `.env.local`
+4. You're authenticated
+5. You're a participant in the booking (tutor or student)
+6. File size < 10MB
+7. File type is allowed
 
 **Solution:**
-- Verify storage bucket settings
-- Check browser console for errors
-- Ensure RLS policies are correct
+- Verify storage bucket settings in Supabase dashboard
+- Check browser console and Network tab for `/api/upload/material` errors
+- Restart dev server after changing env vars
 
 ---
 

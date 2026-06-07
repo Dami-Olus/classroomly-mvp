@@ -1,14 +1,30 @@
 -- Classroomly MVP Database Schema
 -- Sprint 1: Foundation & Authentication
+-- Run first on a fresh Supabase project only (drops existing public tables if re-run)
 
 -- Enable UUID extension
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+-- Drop and recreate enum types (to ensure clean state)
+DROP TYPE IF EXISTS user_role CASCADE;
+DROP TYPE IF EXISTS booking_status CASCADE;
+DROP TYPE IF EXISTS classroom_status CASCADE;
+DROP TYPE IF EXISTS message_type CASCADE;
 
 -- Create enum types
 CREATE TYPE user_role AS ENUM ('tutor', 'student', 'admin');
 CREATE TYPE booking_status AS ENUM ('pending', 'confirmed', 'rescheduled', 'completed', 'cancelled');
 CREATE TYPE classroom_status AS ENUM ('scheduled', 'live', 'completed', 'cancelled');
 CREATE TYPE message_type AS ENUM ('text', 'file', 'system');
+
+-- Drop existing tables if they exist (cascade to drop dependent objects)
+DROP TABLE IF EXISTS materials CASCADE;
+DROP TABLE IF EXISTS messages CASCADE;
+DROP TABLE IF EXISTS classrooms CASCADE;
+DROP TABLE IF EXISTS bookings CASCADE;
+DROP TABLE IF EXISTS classes CASCADE;
+DROP TABLE IF EXISTS tutors CASCADE;
+DROP TABLE IF EXISTS profiles CASCADE;
 
 -- Profiles table (extends auth.users)
 CREATE TABLE profiles (
@@ -299,6 +315,10 @@ CREATE POLICY "Users can delete own materials"
   ON materials FOR DELETE
   USING (uploader_id = auth.uid());
 
+-- Drop existing trigger and function if they exist
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+DROP FUNCTION IF EXISTS public.handle_new_user();
+
 -- Function to create profile on signup
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER AS $$
@@ -350,4 +370,3 @@ CREATE TRIGGER update_messages_updated_at BEFORE UPDATE ON messages
 
 CREATE TRIGGER update_materials_updated_at BEFORE UPDATE ON materials
   FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
-

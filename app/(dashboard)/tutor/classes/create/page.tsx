@@ -113,6 +113,14 @@ export default function CreateClassPage() {
       setGeneratedLink(bookingUrl)
 
       toast.success('Class created successfully!')
+      const { Analytics } = await import('@/lib/analytics')
+      Analytics.track('class_created', {
+        subject: formData.subject,
+        duration: formData.duration,
+        price: formData.pricePerSession
+          ? parseFloat(formData.pricePerSession)
+          : undefined,
+      })
       
       // Don't redirect immediately, let them copy the link first
     } catch (error: any) {

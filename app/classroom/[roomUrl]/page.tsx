@@ -96,9 +96,15 @@ export default function ClassroomPage() {
       // Join the call
       await joinCall({
         roomUrl: roomResponse.roomUrl,
-        userName: profile 
+        userName: profile
           ? `${profile.first_name} ${profile.last_name}`
           : classroomData.booking_info?.student_name || 'Guest',
+      })
+
+      const { Analytics } = await import('@/lib/analytics')
+      Analytics.track('session_started', {
+        session_id: classroomData.id,
+        room_url: roomUrl,
       })
 
       // Update classroom status to active (don't fail if this doesn't work)

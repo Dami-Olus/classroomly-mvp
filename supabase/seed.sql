@@ -1,0 +1,2 @@
+-- Optional seed data for local development (`supabase db reset`).
+-- Leave empty for production-like local setup.

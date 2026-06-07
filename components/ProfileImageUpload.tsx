@@ -2,8 +2,7 @@
 
 import { useState, useRef } from 'react'
 import { useAuth } from '@/hooks/useAuth'
-import { createClient } from '@/lib/supabase/client'
-import { Camera, User } from 'lucide-react'
+import { Camera } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { getInitials } from '@/lib/utils'
 
@@ -11,7 +10,6 @@ export default function ProfileImageUpload() {
   const { profile, updateProfile } = useAuth()
   const [uploading, setUploading] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const supabase = createClient()
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     try {
@@ -41,49 +39,20 @@ export default function ProfileImageUpload() {
         return
       }
 
-      const fileExt = file.name.split('.').pop()
-      const fileName = `${profile.id}-${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`
-      const filePath = `avatars/${fileName}`
+      const formData = new FormData()
+      formData.append('file', file)
 
-      // Check if bucket exists
-      const { data: buckets, error: bucketError } = await supabase.storage.listBuckets()
-      if (bucketError) throw bucketError
+      const response = await fetch('/api/upload/avatar', {
+        method: 'POST',
+        body: formData,
+      })
 
-      const avatarsBucket = buckets?.find(b => b.name === 'avatars')
-      if (!avatarsBucket) {
-        toast.error(
-          'Storage bucket not configured. Please contact support or check deployment guide.',
-          { duration: 6000 }
-        )
-        console.error('avatars bucket not found. Available buckets:', buckets?.map(b => b.name))
-        return
+      const result = await response.json()
+      if (!response.ok) {
+        throw new Error(result.error || 'Failed to upload image')
       }
 
-      // Upload to Supabase Storage
-      const { error: uploadError } = await supabase.storage
-        .from('avatars')
-        .upload(filePath, file, { upsert: true })
-
-      if (uploadError) {
-        console.error('Upload error:', uploadError)
-        if (uploadError.message?.includes('bucket') || uploadError.message?.includes('Bucket')) {
-          toast.error(
-            'Storage bucket not found. Please create the "avatars" bucket in Supabase Storage.',
-            { duration: 6000 }
-          )
-        } else {
-          throw uploadError
-        }
-        return
-      }
-
-      // Get public URL
-      const {
-        data: { publicUrl },
-      } = supabase.storage.from('avatars').getPublicUrl(filePath)
-
-      // Update profile
-      await updateProfile({ profile_image: publicUrl })
+      await updateProfile({ profile_image: result.data.publicUrl })
       toast.success('Profile picture updated successfully')
     } catch (error: any) {
       console.error('Error uploading file:', error)

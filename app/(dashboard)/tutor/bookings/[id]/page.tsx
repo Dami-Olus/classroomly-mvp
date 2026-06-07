@@ -54,6 +54,10 @@ export default function BookingDetailPage() {
 
   useEffect(() => {
     loadBookingData()
+
+    import('@/lib/analytics').then(({ Analytics }) => {
+      Analytics.track('booking_viewed', { booking_id: bookingId })
+    })
   }, [bookingId])
 
   const loadBookingData = async () => {

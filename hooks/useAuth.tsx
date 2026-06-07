@@ -89,8 +89,26 @@ export function useAuth() {
       }
       
       return { data, error: null }
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to create account')
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : 'Failed to create account'
+
+      if (
+        message.includes('Failed to fetch') ||
+        message.includes('fetch failed') ||
+        message.includes('NetworkError')
+      ) {
+        toast.error(
+          'Cannot reach Supabase. Check your internet connection and that NEXT_PUBLIC_SUPABASE_URL in .env.local matches an active Supabase project.'
+        )
+      } else if (message.includes('Database error saving new user')) {
+        toast.error(
+          'Account setup failed on the server. Run the latest Supabase migrations (see docs/development/DEBUG_SIGNUP.md).'
+        )
+      } else {
+        toast.error(message || 'Failed to create account')
+      }
+
       return { data: null, error }
     }
   }

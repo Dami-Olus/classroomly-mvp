@@ -22,21 +22,30 @@ npm install
 2. Wait for the database to be ready (~2 minutes)
 
 **Run Database Migration:**
-1. In Supabase dashboard, go to **SQL Editor**
-2. Copy & paste contents from `supabase/migrations/001_initial_schema.sql`
-3. Click **Run** ✅
 
-**Create Storage Bucket:**
-1. Go to **Storage** in Supabase dashboard
-2. Click "New bucket" → Name it `avatars` → Make it **Public**
-3. Run this SQL to set storage policies:
+Option A — **Supabase CLI** (recommended):
 
-```sql
-CREATE POLICY "Users can upload own avatar" ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id = 'avatars' AND auth.uid()::text = (storage.foldername(name))[1]);
-CREATE POLICY "Avatars are publicly accessible" ON storage.objects FOR SELECT TO public USING (bucket_id = 'avatars');
-CREATE POLICY "Users can update own avatar" ON storage.objects FOR UPDATE TO authenticated USING (bucket_id = 'avatars' AND auth.uid()::text = (storage.foldername(name))[1]);
-CREATE POLICY "Users can delete own avatar" ON storage.objects FOR DELETE TO authenticated USING (bucket_id = 'avatars' AND auth.uid()::text = (storage.foldername(name))[1]);
+```bash
+supabase login
+supabase link --project-ref YOUR_PROJECT_REF
+npm run db:push
 ```
+
+See [SUPABASE_CLI.md](./SUPABASE_CLI.md) for the full guide.
+
+Option B — **SQL Editor** (manual):
+
+1. In Supabase dashboard, go to **SQL Editor**
+2. Run each file in `supabase/migrations/` in order (001, 005–021, 999)
+
+**Create Storage Buckets:**
+1. Go to **Storage** in Supabase dashboard
+2. Create bucket `avatars` → **Public**, 5MB, `image/*`
+3. Create bucket `materials` → **Private**, 10MB
+
+Storage policies are applied by migration `021_storage_policies.sql` when you run `npm run db:push`.
+
+**Required:** Add `SUPABASE_SERVICE_ROLE_KEY` to `.env.local` (Project Settings → API → service_role key). Uploads use server-side API routes (`/api/upload/avatar`, `/api/upload/material`).
 
 ### 3. Configure Environment Variables
 

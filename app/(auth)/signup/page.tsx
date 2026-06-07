@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
 import { Mail, Lock, User, UserCheck, UserCircle } from 'lucide-react'
 import toast from 'react-hot-toast'
+import { Analytics } from '@/lib/analytics'
 
 export default function SignupPage() {
   const [email, setEmail] = useState('')
@@ -15,12 +16,14 @@ export default function SignupPage() {
   const [role, setRole] = useState<'tutor' | 'student'>('student')
   const [loading, setLoading] = useState(false)
   const [emailSent, setEmailSent] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
   const { signUp } = useAuth()
   const router = useRouter()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
+    setSubmitError(null)
 
     const { data, error } = await signUp(
       email,
@@ -31,6 +34,9 @@ export default function SignupPage() {
     )
 
     if (!error && data?.user) {
+      Analytics.track('tutor_signed_up', { role })
+      Analytics.track('user_signup', { role })
+
       // Check if email confirmation is required
       if (data.user.email_confirmed_at) {
         // Email already confirmed, redirect to dashboard
@@ -44,6 +50,17 @@ export default function SignupPage() {
         setEmailSent(true)
         // Don't redirect immediately - let user check email
       }
+    } else if (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : typeof error === 'object' &&
+              error !== null &&
+              'message' in error &&
+              typeof (error as { message: unknown }).message === 'string'
+            ? (error as { message: string }).message
+            : 'Failed to create account'
+      setSubmitError(message)
     }
 
     setLoading(false)
@@ -201,6 +218,15 @@ export default function SignupPage() {
                 Must be at least 6 characters
               </p>
             </div>
+
+            {submitError && (
+              <div
+                role="alert"
+                className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+              >
+                {submitError}
+              </div>
+            )}
 
             <button
               type="submit"
