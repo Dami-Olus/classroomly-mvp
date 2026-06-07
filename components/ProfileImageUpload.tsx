@@ -2,9 +2,24 @@
 
 import { useState, useRef } from 'react'
 import { useAuth } from '@/hooks/useAuth'
+import { createClient } from '@/lib/supabase/client'
 import { Camera } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { getInitials } from '@/lib/utils'
+
+function getStorageErrorMessage(message: string): string {
+  const lower = message.toLowerCase()
+  if (lower.includes('bucket not found')) {
+    return 'Storage is not configured. Create the "avatars" bucket in Supabase Storage.'
+  }
+  if (lower.includes('row-level security') || lower.includes('policy')) {
+    return 'Upload blocked by storage permissions. Run migration 021_storage_policies.sql in Supabase.'
+  }
+  if (lower.includes('payload too large') || lower.includes('entity too large')) {
+    return 'Image is too large. Please use a file under 5MB.'
+  }
+  return message || 'Failed to upload image'
+}
 
 export default function ProfileImageUpload() {
   const { profile, updateProfile } = useAuth()
@@ -39,20 +54,34 @@ export default function ProfileImageUpload() {
         return
       }
 
-      const formData = new FormData()
-      formData.append('file', file)
+      const fileExt = file.name.split('.').pop() || 'jpg'
+      const path = `${profile.id}-${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`
+      const supabase = createClient()
 
-      const response = await fetch('/api/upload/avatar', {
-        method: 'POST',
-        body: formData,
-      })
+      const { error: uploadError } = await supabase.storage
+        .from('avatars')
+        .upload(path, file, {
+          upsert: true,
+          contentType: file.type || 'image/jpeg',
+        })
 
-      const result = await response.json()
-      if (!response.ok) {
-        throw new Error(result.error || 'Failed to upload image')
+      if (uploadError) {
+        throw new Error(getStorageErrorMessage(uploadError.message))
       }
 
-      await updateProfile({ profile_image: result.data.publicUrl })
+      const {
+        data: { publicUrl },
+      } = supabase.storage.from('avatars').getPublicUrl(path)
+
+      const { error: updateError } = await updateProfile({ profile_image: publicUrl })
+      if (updateError) {
+        throw new Error(
+          typeof updateError === 'string'
+            ? updateError
+            : 'Failed to save profile picture'
+        )
+      }
+
       toast.success('Profile picture updated successfully')
     } catch (error: any) {
       console.error('Error uploading file:', error)

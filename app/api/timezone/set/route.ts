@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { createRouteClient } from '@/lib/supabase/route-handler';
 import { TimezoneDetector } from '@/lib/timezone/detection';
 
 export async function POST(request: NextRequest) {
@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid timezone format' }, { status: 400 });
     }
 
-    const supabase = createClient();
+    const supabase = createRouteClient();
     
     // Get current user
     const { data: { user }, error: authError } = await supabase.auth.getUser();
@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    const supabase = createClient();
+    const supabase = createRouteClient();
     
     // Get current user
     const { data: { user }, error: authError } = await supabase.auth.getUser();

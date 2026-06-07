@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/api/auth'
-import { createAdminClient } from '@/lib/supabase/admin'
 
 const MAX_SIZE = 5 * 1024 * 1024 // 5MB
 
@@ -9,56 +8,35 @@ export async function POST(request: NextRequest) {
     const auth = await requireAuth()
     if (auth.error) return auth.error
 
-    const formData = await request.formData()
-    const file = formData.get('file')
+    const body = await request.json()
+    const { fileName, contentType, fileSize } = body
 
-    if (!(file instanceof File)) {
-      return NextResponse.json({ error: 'No file provided' }, { status: 400 })
+    if (typeof fileName !== 'string' || !fileName) {
+      return NextResponse.json({ error: 'File name is required' }, { status: 400 })
     }
 
-    if (file.size > MAX_SIZE) {
-      return NextResponse.json(
-        { error: 'Image size must be less than 5MB' },
-        { status: 400 }
-      )
-    }
-
-    if (!file.type.startsWith('image/')) {
+    if (typeof contentType !== 'string' || !contentType.startsWith('image/')) {
       return NextResponse.json(
         { error: 'Please upload an image file' },
         { status: 400 }
       )
     }
 
-    const fileExt = file.name.split('.').pop() || 'jpg'
-    const fileName = `${auth.user.id}-${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`
-    const filePath = fileName
-
-    const admin = createAdminClient()
-    const { error: uploadError } = await admin.storage
-      .from('avatars')
-      .upload(filePath, file, {
-        upsert: true,
-        contentType: file.type,
-      })
-
-    if (uploadError) {
-      console.error('Avatar upload error:', uploadError)
+    if (typeof fileSize !== 'number' || fileSize <= 0 || fileSize > MAX_SIZE) {
       return NextResponse.json(
-        { error: uploadError.message || 'Failed to upload image' },
-        { status: 500 }
+        { error: 'Image size must be less than 5MB' },
+        { status: 400 }
       )
     }
 
-    const {
-      data: { publicUrl },
-    } = admin.storage.from('avatars').getPublicUrl(filePath)
+    const fileExt = fileName.split('.').pop() || 'jpg'
+    const path = `${auth.user.id}-${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`
 
-    return NextResponse.json({ data: { publicUrl, path: filePath } })
+    return NextResponse.json({ data: { path } })
   } catch (error) {
-    console.error('Avatar upload route error:', error)
+    console.error('Avatar upload authorize error:', error)
     return NextResponse.json(
-      { error: 'Failed to upload image' },
+      { error: 'Failed to authorize upload' },
       { status: 500 }
     )
   }

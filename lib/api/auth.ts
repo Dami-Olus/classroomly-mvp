@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import type { User } from '@supabase/supabase-js'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { createClient } from '@/lib/supabase/server'
+import { createRouteClient } from '@/lib/supabase/route-handler'
 import { Database } from '@/types/supabase'
 
 type AuthSuccess = {
@@ -27,7 +27,7 @@ interface BookingAccessRow {
 }
 
 export async function requireAuth(): Promise<AuthResult> {
-  const supabase = createClient()
+  const supabase = createRouteClient()
   const {
     data: { user },
     error,

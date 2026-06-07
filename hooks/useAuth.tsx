@@ -204,7 +204,9 @@ export function useAuth() {
       if (error) throw error
 
       setProfile(data)
-      toast.success('Profile updated successfully!')
+      if (Object.keys(updates).some((key) => key !== 'profile_image')) {
+        toast.success('Profile updated successfully!')
+      }
       return { data, error: null }
     } catch (error: any) {
       toast.error(error.message || 'Failed to update profile')

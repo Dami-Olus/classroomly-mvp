@@ -30,24 +30,29 @@ export interface UploadResult {
   fileType: string
 }
 
-export const validateFile = (file: File): { valid: boolean; error?: string } => {
-  // Check file size
-  if (file.size > MAX_FILE_SIZE) {
+export const validateFileMetadata = (
+  fileSize: number,
+  contentType: string
+): { valid: boolean; error?: string } => {
+  if (fileSize > MAX_FILE_SIZE) {
     return {
       valid: false,
       error: `File size must be less than ${MAX_FILE_SIZE / 1024 / 1024}MB`,
     }
   }
 
-  // Check file type
-  if (!ALLOWED_FILE_TYPES.includes(file.type)) {
+  if (!ALLOWED_FILE_TYPES.includes(contentType)) {
     return {
       valid: false,
-      error: `File type ${file.type} is not allowed. Please upload PDF, Word, Excel, PowerPoint, or image files.`,
+      error: `File type ${contentType} is not allowed. Please upload PDF, Word, Excel, PowerPoint, or image files.`,
     }
   }
 
   return { valid: true }
+}
+
+export const validateFile = (file: File): { valid: boolean; error?: string } => {
+  return validateFileMetadata(file.size, file.type)
 }
 
 export const uploadFile = async (
@@ -60,21 +65,59 @@ export const uploadFile = async (
     throw new Error(validation.error)
   }
 
-  const formData = new FormData()
-  formData.append('file', file)
-  formData.append('bookingId', bookingId)
-
-  const response = await fetch('/api/upload/material', {
+  const authResponse = await fetch('/api/upload/material', {
     method: 'POST',
-    body: formData,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      bookingId,
+      fileName: file.name,
+      contentType: file.type,
+      fileSize: file.size,
+    }),
   })
 
-  const result = await response.json()
-  if (!response.ok) {
-    throw new Error(result.error || 'Failed to upload file')
+  const authResult = await authResponse.json()
+  if (!authResponse.ok) {
+    throw new Error(authResult.error || 'Failed to authorize upload')
   }
 
-  return result.data
+  const { path } = authResult.data as { path: string }
+  const supabase = createClient()
+
+  const { data, error: uploadError } = await supabase.storage
+    .from('materials')
+    .upload(path, file, {
+      cacheControl: '3600',
+      upsert: false,
+      contentType: file.type,
+    })
+
+  if (uploadError) {
+    throw new Error(getStorageErrorMessage(uploadError.message))
+  }
+
+  const { data: signedUrlData, error: urlError } = await supabase.storage
+    .from('materials')
+    .createSignedUrl(data.path, 31536000)
+
+  if (urlError) {
+    throw new Error('Failed to generate file URL')
+  }
+
+  return {
+    url: signedUrlData.signedUrl,
+    path: data.path,
+    fileName: file.name,
+    fileSize: file.size,
+    fileType: file.type,
+  }
+}
+
+function getStorageErrorMessage(message: string): string {
+  if (message.toLowerCase().includes('bucket not found')) {
+    return 'Storage is not configured. Create the "materials" bucket in Supabase Storage.'
+  }
+  return message || 'Failed to upload file'
 }
 
 export const deleteFile = async (filePath: string): Promise<void> => {
